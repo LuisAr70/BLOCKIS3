@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>IQ Puzzle - Infinite</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap');
+        body { font-family: 'Inter', sans-serif; touch-action: none; overscroll-behavior: none; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        }
+        #gameSvg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .piece { cursor: grab; transition: transform 0.15s ease-out; }
+        .piece:active { cursor: grabbing; }
+        .piece-hint-highlight {
+            animation: pulseHint 0.8s ease-in-out 2;
+        }
+        @keyframes pulseHint {
+            0%, 100% { opacity: 1; filter: drop-shadow(0 0 0px transparent); }
+            50% { opacity: 0.6; filter: drop-shadow(0 0 8px #f59e0b); }
+        }
+        .hand-pointer {
+            animation: moveHand 2s infinite ease-in-out;
+            pointer-events: none;
+            filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.3));
+        }
+        @keyframes moveHand {
+            0% { transform: translate(0, 0) scale(1); }
+            40% { transform: translate(-40px, -60px) scale(0.9); }
+            60% { transform: translate(-40px, -60px) scale(0.9); }
+            100% { transform: translate(0, 0) scale(1); }
+        }
+        .win-overlay, .settings-overlay {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; backdrop-filter: blur(0px); }
+            to { opacity: 1; backdrop-filter: blur(8px); }
+        }
+
+        /* Modal de Ajustes con paleta original limpia y glassmorphism */
+        .settings-card {
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+            box-shadow: 0 20px 30px -10px rgba(0, 0, 0, 0.15), 0 10px 15px -5px rgba(0, 0, 0, 0.08);
+            border-radius: 28px;
+        }
+
+        .settings-title-pill {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            box-shadow: inset 0 1px 2px rgba(255,255,255,0.8), 0 2px 4px rgba(0,0,0,0.04);
+        }
+
+        .settings-btn-style {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            color: #334155;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.03);
+            transition: all 0.15s ease;
+        }
+        .settings-btn-style:active {
+            transform: translateY(1px);
+            background: #f1f5f9;
+        }
+
+        .settings-btn-blue {
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            color: #0369a1;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.03);
+        }
+
+        .settings-btn-red {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #dc2626;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.03);
+            transition: all 0.15s ease;
+        }
+        .settings-btn-red:active {
+            transform: translateY(1px);
+            background: #fee2e2;
+        }
+
+        .close-btn-3d {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            color: #64748b;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+            transition: all 0.15s ease;
+        }
+        .close-btn-3d:hover {
+            color: #1e293b;
+            background: #f8fafc;
+        }
+
+        /* Toggle switch */
+        .toggle-bg {
+            background: #cbd5e1;
+            border: 1px solid #94a3b8;
+            transition: background 0.2s ease;
+        }
+        .toggle-dot {
+            transition: transform 0.2s ease;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        input:checked + .toggle-bg {
+            background: #2563eb;
+            border-color: #1d4ed8;
+        }
+        input:checked + .toggle-bg .toggle-dot {
+            transform: translateX(24px);
+            border-color: #ffffff;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 h-screen w-screen overflow-hidden flex items-center justify-center select-none">
+
+    <!-- Main Game Container -->
+    <div class="relative w-full max-w-md h-full max-h-[850px] bg-white shadow-2xl overflow-hidden flex flex-col sm:rounded-2xl border-slate-200 border">
+        
+        <!-- Top UI: Settings, Level Badge & Hint Button -->
+        <div class="flex items-center justify-between p-6 z-10 w-full pointer-events-none absolute top-0">
+            <!-- Settings Button -->
+            <button onclick="openSettings()" class="pointer-events-auto text-slate-400 hover:text-slate-600 active:scale-95 transition-all bg-white rounded-full p-2 shadow-sm border border-slate-100" title="Settings">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                </svg>
+            </button>
+            
+            <!-- Level Label -->
+            <div class="text-center bg-white px-5 py-2 rounded-2xl shadow-sm border border-slate-100">
+                <h1 id="levelDisplay" class="text-2xl font-extrabold text-slate-800 tracking-tight">Level 1</h1>
+            </div>
+
+            <!-- Hint Button -->
+            <button id="hintBtn" onclick="useHint()" class="pointer-events-auto text-amber-500 hover:text-amber-600 active:scale-95 transition-all bg-white rounded-full p-2 shadow-sm border border-slate-100 disabled:opacity-40 disabled:cursor-not-allowed" title="Get Hint">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 18h6"/>
+                    <path d="M10 22h4"/>
+                    <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.9 14"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Game Area (SVG) -->
+        <div class="flex-1 w-full h-full relative" id="svgContainer">
+            <svg id="gameSvg" preserveAspectRatio="xMidYMin meet"></svg>
+        </div>
+
+        <!-- Settings Modal Overlay -->
+        <div id="settingsOverlay" class="absolute inset-0 z-50 flex items-center justify-center hidden settings-overlay bg-black/20">
+            <div class="settings-card p-6 pt-7 text-center max-w-[88%] w-80 relative">
+                
+                <!-- Botón de Cierre (X) sobresaliente -->
+                <button onclick="closeSettings()" class="close-btn-3d absolute -top-3 -right-3 font-extrabold w-9 h-9 rounded-full flex items-center justify-center text-lg active:scale-90 transition-transform">
+                    ✕
+                </button>
+
+                <!-- Título "Settings" dentro de Píldora -->
+                <div class="settings-title-pill py-1.5 px-6 rounded-full inline-block mb-6">
+                    <h2 class="text-xl font-extrabold text-slate-800 tracking-tight">Settings</h2>
+                </div>
+
+                <!-- Toggles de Configuración (Sound & Vibration) -->
+                <div class="flex items-center justify-around mb-5 px-2">
+                    <!-- Sound Toggle -->
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-700 font-bold text-sm">Sound</span>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="soundToggle" checked class="sr-only">
+                            <div class="toggle-bg w-12 h-6 rounded-full p-0.5 flex items-center">
+                                <div class="toggle-dot w-5 h-5 rounded-full"></div>
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- Vibration Toggle -->
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-700 font-bold text-sm">Vibration</span>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="vibrationToggle" onchange="toggleVibration(this.checked)" class="sr-only">
+                            <div class="toggle-bg w-12 h-6 rounded-full p-0.5 flex items-center">
+                                <div class="toggle-dot w-5 h-5 rounded-full"></div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Opciones / Botones en Lista con Paleta Limpia -->
+                <div class="space-y-3 mb-1">
+                    <!-- Selector de Idioma -->
+                    <div class="relative">
+                        <select id="languageSelect" class="settings-btn-blue w-full py-2.5 px-4 rounded-xl font-bold text-sm appearance-none text-center cursor-pointer focus:outline-none">
+                            <option value="en">English ▼</option>
+                            <option value="es">Español ▼</option>
+                        </select>
+                    </div>
+
+                    <!-- How to play -->
+                    <button class="settings-btn-style w-full py-2.5 px-4 rounded-xl font-bold text-sm active:scale-95 transition-transform">
+                        How to Play
+                    </button>
+
+                    <!-- Terms of Service -->
+                    <button class="settings-btn-style w-full py-2.5 px-4 rounded-xl font-bold text-sm active:scale-95 transition-transform">
+                        Terms of Service
+                    </button>
+
+                    <!-- Privacy Policy -->
+                    <button class="settings-btn-style w-full py-2.5 px-4 rounded-xl font-bold text-sm active:scale-95 transition-transform">
+                        Privacy Policy
+                    </button>
+
+                    <!-- Reset Progress -->
+                    <button onclick="resetGameProgress()" class="settings-btn-red w-full py-2.5 px-4 rounded-xl font-bold text-sm active:scale-95 transition-transform">
+                        Reset to Level 1
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Level Cleared Overlay -->
+        <div id="winOverlay" class="absolute inset-0 z-50 flex items-center justify-center hidden win-overlay">
+            <div class="glass-panel p-8 rounded-3xl text-center max-w-[85%]">
+                <div class="text-5xl mb-4">🏆</div>
+                <h2 class="text-3xl font-black text-slate-800 mb-2">Level Complete!</h2>
+                <p class="text-slate-500 mb-8 font-medium">You solved the puzzle.</p>
+                <button onclick="nextLevel()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-8 rounded-2xl shadow-lg shadow-blue-600/30 active:scale-95 transition-all text-lg">
+                    Next Level
+                </button>
+            </div>
+        </div>
+
+        <!-- Tutorial Hand Pointer -->
+        <svg id="handHint" class="absolute hand-pointer z-40 hidden w-14 h-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0" />
+            <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2" />
+            <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8" />
+            <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+            <path fill="#FCD34D" stroke="none" d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0 M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2 M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8 M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+        </svg>
+
+        <!-- Skip Button Container -->
+        <div class="absolute bottom-6 left-0 right-0 flex justify-center z-20 pointer-events-none">
+            <button onclick="skipLevel()" class="pointer-events-auto flex items-center justify-center gap-2 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-700 active:scale-95 font-bold py-2.5 px-6 rounded-full shadow-sm border border-slate-100 transition-all">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M4 4l12 8-12 8V4z" />
+                    <path d="M18 4h3v16h-3V4z" />
+                </svg>
+                Skip
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const GRID_SIZE = 34; // Block size in pixels
+        const REST_SCALE = 0.52; // Scale factor for 3-column layout
+        
+        // Classic flat color palette
+        const COLORS = [
+            '#D93B3B', // Red
+            '#61D25B', // Light green
+            '#9146DD', // Purple
+            '#E2D543', // Yellow
+            '#4EBAE4', // Light blue
+            '#DF418B', // Pink
+            '#F48133', // Orange
+            '#21C083'  // Dark green
+        ];
+        
+        let currentLevelNum = parseInt(localStorage.getItem('iqPuzzleLevel')) || 1;
+        let isVibrationEnabled = localStorage.getItem('iqPuzzleVib') !== 'false';
+        let currentLevelData = null;
+        let piecesData = [];
+        let occupiedGrid = [];
+        let hasStartedPlaying = false;
+        let hintUsed = false;
+        let hintPieceId = -1; // ID of the piece placed by hint in the current level
+
+        // Global cache to avoid recalculations
+        let globalHistory = new Set();
+        let maxLevelGenerated = 0;
+        let eventsSetup = false;
+
+        const svg = document.getElementById('gameSvg');
+        const overlay = document.getElementById('winOverlay');
+        const settingsOverlay = document.getElementById('settingsOverlay');
+        const handHint = document.getElementById('handHint');
+
+        function vibrate(pattern) {
+            if (isVibrationEnabled && navigator.vibrate) {
+                navigator.vibrate(pattern);
+            }
+        }
+
+        function mulberry32(a) {
+            return function() {
+                var t = a += 0x6D2B79F5;
+                t = Math.imul(t ^ t >>> 15, t | 1);
+                t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+                return ((t ^ t >>> 14) >>> 0) / 4294967296;
+            }
+        }
+
+        function generateRawFigure(level, attempt) {
+            const seed = level * 9999 + attempt * 1234567;
+            const rand = mulberry32(seed);
+
+            // Dificultad dinámica: 6 piezas fijas y área constante.
+            // La dificultad radica únicamente en la asimetría y formas irregulares progresivas.
+            const numPieces = 6; 
+            const targetArea = 26; // Área fija para todos los niveles
+            const MAX_W = 8; // Dimensiones máximas fijas para que encaje bien
+            const MAX_H = 9; 
+
+            let w = 30;
+            let h = 30;
+            let grid = Array(h).fill().map(() => Array(w).fill(' '));
+            
+            let cx = 15, cy = 15;
+            grid[cy][cx] = 'x';
+            let currentArea = 1;
+            
+            // Menor probabilidad de que el tablero sea simétrico en niveles altos
+            let symmetryChance = Math.max(0.1, 0.7 - (level * 0.03));
+            let isSymmetric = rand() < symmetryChance;
+            if (isSymmetric) {
+                grid[cy][cx-1] = 'x';
+                currentArea++;
+            }
+
+            // --- NUEVO: Generar huecos (obstáculos) dentro de la estructura ---
+            // Aumenta la probabilidad de huecos según el nivel
+            let holeChance = Math.min(0.9, 0.3 + (level * 0.05));
+            if (rand() < holeChance) {
+                let numHoles = 1 + Math.floor(rand() * 3); // 1 a 3 huecos
+                for (let i = 0; i < numHoles; i++) {
+                    // Colocar huecos muy cerca del centro (distancia 1 o 2)
+                    let dx = Math.floor(rand() * 5) - 2; 
+                    let dy = Math.floor(rand() * 5) - 2;
+                    if (dx === 0 && dy === 0) dx = 2; // Evitar el centro exacto
+                    
+                    let ox = cx + dx;
+                    let oy = cy + dy;
+                    
+                    if (grid[oy][ox] === ' ') grid[oy][ox] = 'O'; // 'O' marca un hueco
+                    if (isSymmetric) {
+                        let symX = 29 - ox;
+                        if (grid[oy][symX] === ' ') grid[oy][symX] = 'O';
+                    }
+                }
+            }
+
+            let minX = isSymmetric ? 14 : 15;
+            let maxX = 15;
+            let minY = 15;
+            let maxY = 15;
+
+            while (currentArea < targetArea) {
+                let edges = [];
+                for (let y = 1; y < h - 1; y++) {
+                    for (let x = 1; x < w - 1; x++) {
+                        if (grid[y][x] === ' ') {
+                            let adjs = 0;
+                            if (grid[y-1][x] === 'x') adjs++;
+                            if (grid[y+1][x] === 'x') adjs++;
+                            if (grid[y][x-1] === 'x') adjs++;
+                            if (grid[y][x+1] === 'x') adjs++;
+                            
+                            if (adjs > 0) {
+                                let nMinX = Math.min(minX, x);
+                                let nMaxX = Math.max(maxX, x);
+                                let nMinY = Math.min(minY, y);
+                                let nMaxY = Math.max(maxY, y);
+
+                                if (isSymmetric) {
+                                    let symX = 29 - x;
+                                    nMinX = Math.min(nMinX, symX);
+                                    nMaxX = Math.max(nMaxX, symX);
+                                }
+
+                                if (nMaxX - nMinX + 1 > MAX_W) continue;
+                                if (nMaxY - nMinY + 1 > MAX_H) continue;
+
+                                edges.push({x, y, adjs, nMinX, nMaxX, nMinY, nMaxY});
+                            }
+                        }
+                    }
+                }
+                
+                if (edges.length === 0) break;
+                
+                let mode = rand();
+                // A mayor nivel, más probabilidad de generar formas irregulares o en zigzag
+                let randomEdgeChance = Math.min(0.75, 0.15 + (level * 0.03));
+                
+                // CLAVE: Forzar crecimiento compacto inicial (hasta área 16) 
+                // Esto asegura que la figura "abrace" los huecos y queden atrapados dentro.
+                if (currentArea < 16) randomEdgeChance = 0.05;
+
+                if (mode > randomEdgeChance) edges.sort((a,b) => b.adjs - a.adjs); // Crece de forma compacta
+                else edges.sort(() => rand() - 0.5); // Crece de forma irregular
+
+                let bestVal = edges[0].adjs;
+                let topEdges = (mode > randomEdgeChance) ? edges.filter(e => e.adjs === bestVal) : [edges[0]];
+                let chosen = topEdges[Math.floor(rand() * topEdges.length)];
+                
+                grid[chosen.y][chosen.x] = 'x';
+                currentArea++;
+                
+                minX = chosen.nMinX;
+                maxX = chosen.nMaxX;
+                minY = chosen.nMinY;
+                maxY = chosen.nMaxY;
+
+                if (isSymmetric && currentArea < targetArea) {
+                    let symX = 29 - chosen.x;
+                    if (grid[chosen.y][symX] === ' ') {
+                        grid[chosen.y][symX] = 'x';
+                        currentArea++;
+                    }
+                }
+            }
+
+            let minBoundX = w, maxBoundX = -1, minBoundY = h, maxBoundY = -1;
+            for(let r=0; r<h; r++) {
+                for(let c=0; c<w; c++) {
+                    if (grid[r][c] === 'x') {
+                        if (c < minBoundX) minBoundX = c; if (c > maxBoundX) maxBoundX = c;
+                        if (r < minBoundY) minBoundY = r; if (r > maxBoundY) maxBoundY = r;
+                    }
+                }
+            }
+            if (maxBoundX === -1) return { pattern: [['sq']], numPieces: 6, hash: '1', rand };
+            
+            let pattern = [];
+            for(let r=minBoundY; r<=maxBoundY; r++) {
+                let row = [];
+                for(let c=minBoundX; c<=maxBoundX; c++) {
+                    row.push(grid[r][c] === 'x' ? 'sq' : null);
+                }
+                pattern.push(row);
+            }
+            
+            let hashStr = pattern.map(row => row.map(c => c ? '1' : '0').join('')).join('|');
+            return { pattern, numPieces, hash: hashStr, rand };
+        }
+
+        function sliceIntoSolidPieces(pattern, numPieces, rand) {
+            let rows = pattern.length;
+            let cols = pattern[0].length;
+            let coords = [];
+            for(let r=0; r<rows; r++) {
+                for(let c=0; c<cols; c++) {
+                    if(pattern[r][c] === 'sq') coords.push({x: c, y: r});
+                }
+            }
+            if(coords.length < numPieces) return null;
+
+            let shuffled = [...coords].sort(() => rand() - 0.5);
+            let seeds = shuffled.slice(0, numPieces);
+            let pieces = seeds.map((s, i) => ({ id: i, targetGridX: s.x, targetGridY: s.y, blocks: [{x: 0, y: 0}] }));
+            let assigned = new Set(seeds.map(s => `${s.x},${s.y}`));
+
+            let progress = true;
+            while(progress && assigned.size < coords.length) {
+                progress = false;
+                
+                let pIndices = Array.from({length: numPieces}, (_, i) => i)
+                    .sort((a, b) => pieces[a].blocks.length - pieces[b].blocks.length || rand() - 0.5);
+                
+                for(let pi of pIndices) {
+                    let piece = pieces[pi];
+                    let adjacent = [];
+                    for(let b of piece.blocks) {
+                        let absoluteX = piece.targetGridX + b.x;
+                        let absoluteY = piece.targetGridY + b.y;
+                        
+                        let neighbors = [
+                            {x: absoluteX+1, y: absoluteY}, {x: absoluteX-1, y: absoluteY},
+                            {x: absoluteX, y: absoluteY+1}, {x: absoluteX, y: absoluteY-1}
+                        ];
+                        for(let n of neighbors) {
+                            if(n.y>=0 && n.y<rows && n.x>=0 && n.x<cols && 
+                               pattern[n.y][n.x] === 'sq' && !assigned.has(`${n.x},${n.y}`)) {
+                                adjacent.push(n);
+                            }
+                        }
+                    }
+                    if(adjacent.length > 0) {
+                        let chosen = adjacent[Math.floor(rand() * adjacent.length)];
+                        piece.blocks.push({x: chosen.x - piece.targetGridX, y: chosen.y - piece.targetGridY});
+                        assigned.add(`${chosen.x},${chosen.y}`);
+                        progress = true;
+                    }
+                }
+            }
+
+            if(assigned.size < coords.length) return null;
+            
+            // Minimum 3 blocks per piece
+            if(pieces.some(p => p.blocks.length < 3)) return null;
+
+            // Evitar figuras alargadas (ej. palos de 1x4 o dimensiones extremas)
+            let hasElongated = pieces.some(p => {
+                let xs = p.blocks.map(b => b.x);
+                let ys = p.blocks.map(b => b.y);
+                let w = Math.max(...xs) - Math.min(...xs) + 1;
+                let h = Math.max(...ys) - Math.min(...ys) + 1;
+                
+                // Rechazar si la pieza es un bloque de 1 de grosor y 4 o más de largo
+                if (w >= 4 && h === 1) return true;
+                if (h >= 4 && w === 1) return true;
+                
+                // Rechazar cualquier pieza que sobrepase los 4 bloques en alguna dimensión
+                if (w > 4 || h > 4) return true;
+                
+                return false;
+            });
+
+            if (hasElongated) return null;
+
+            // Normalize pieces so top-left block starts at (0,0) local
+            return pieces.map((p, i) => {
+                let minX = Math.min(...p.blocks.map(b => b.x));
+                let minY = Math.min(...p.blocks.map(b => b.y));
+                return {
+                    id: i,
+                    targetGridX: p.targetGridX + minX,
+                    targetGridY: p.targetGridY + minY,
+                    blocks: p.blocks.map(b => ({x: b.x - minX, y: b.y - minY}))
+                };
+            });
+        }
+
+        function getGuaranteedUniqueLevel(targetLevel) {
+            if (targetLevel > maxLevelGenerated + 1) {
+                for (let L = maxLevelGenerated + 1; L < targetLevel; L++) {
+                    let attempt = 0;
+                    while (true) {
+                        let fig = generateRawFigure(L, attempt);
+                        if (!globalHistory.has(fig.hash)) {
+                            globalHistory.add(fig.hash);
+                            break;
+                        }
+                        attempt++;
+                    }
+                }
+            }
+
+            let attempt = 0;
+            while (true) {
+                let fig = generateRawFigure(targetLevel, attempt);
+                if (!globalHistory.has(fig.hash)) {
+                    let pieces = null;
+                    for (let cutAttempt = 0; cutAttempt < 350; cutAttempt++) {
+                        let result = sliceIntoSolidPieces(fig.pattern, fig.numPieces, fig.rand);
+                        if (result) { pieces = result; break; }
+                    }
+                    
+                    if (pieces !== null) {
+                        globalHistory.add(fig.hash);
+                        maxLevelGenerated = Math.max(maxLevelGenerated, targetLevel);
+                        return { 
+                            id: targetLevel,
+                            pattern: fig.pattern,
+                            pieces: pieces,
+                            numPieces: fig.numPieces
+                        };
+                    }
+                }
+                attempt++; 
+            }
+        }
+
+        function updateHintButtonState() {
+            const hintBtn = document.getElementById('hintBtn');
+            if (hintBtn) {
+                hintBtn.disabled = hintUsed;
+                if (hintUsed) {
+                    hintBtn.classList.add('opacity-40', 'cursor-not-allowed');
+                    hintBtn.classList.remove('hover:text-amber-600', 'active:scale-95');
+                } else {
+                    hintBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+                    hintBtn.classList.add('hover:text-amber-600', 'active:scale-95');
+                }
+            }
+        }
+
+        function initGame() {
+            try {
+                hintUsed = false;
+                hintPieceId = -1;
+                updateHintButtonState();
+
+                currentLevelData = getGuaranteedUniqueLevel(currentLevelNum);
+                
+                const boardW = currentLevelData.pattern[0].length * GRID_SIZE;
+                const boardH = currentLevelData.pattern.length * GRID_SIZE;
+                
+                let numCols = currentLevelData.numPieces >= 9 ? 4 : 3;
+                let colWidths = Array(numCols).fill(0);
+                currentLevelData.pieces.forEach((piece, index) => {
+                    let pMaxX = Math.max(...piece.blocks.map(b => b.x));
+                    let w = (pMaxX + 1) * GRID_SIZE * REST_SCALE;
+                    let c = index % numCols;
+                    if (w > colWidths[c]) colWidths[c] = w; 
+                });
+                
+                const gapX = 12; 
+                const totalPiecesW = colWidths.reduce((a,b)=>a+b, 0) + (gapX * (numCols - 1));
+                
+                const screenWidth = Math.max(340, totalPiecesW + 30);
+                currentLevelData.screenWidth = screenWidth;
+                currentLevelData.colWidths = colWidths;
+                
+                currentLevelData.boardX = (screenWidth - boardW) / 2;
+                currentLevelData.boardY = Math.max(120, 190 - (boardH / 2));
+                
+                document.getElementById('levelDisplay').innerText = `Level ${currentLevelData.id}`;
+
+                drawBoard();
+                resetPiecesData();
+                renderPieces();
+                setupEvents();
+                
+                if (currentLevelNum === 1 && !hasStartedPlaying) {
+                    setTimeout(() => {
+                        if (!hasStartedPlaying) {
+                            handHint.style.display = 'block';
+                            handHint.style.left = '65%';
+                            handHint.style.top = '78%';
+                        }
+                    }, 1000);
+                } else {
+                    handHint.style.display = 'none';
+                }
+            } catch (e) {
+                console.error(e);
+                alert("Error loading level. Restarting...");
+                currentLevelNum = 1;
+                localStorage.setItem('iqPuzzleLevel', 1);
+                location.reload();
+            }
+        }
+
+        function nextLevel() {
+            currentLevelNum++;
+            localStorage.setItem('iqPuzzleLevel', currentLevelNum);
+            overlay.classList.add('hidden');
+            setTimeout(() => { initGame(); }, 50);
+        }
+
+        // SETTINGS FUNCTIONS
+        function openSettings() {
+            document.getElementById('vibrationToggle').checked = isVibrationEnabled;
+            settingsOverlay.classList.remove('hidden');
+            vibrate(10);
+        }
+
+        function closeSettings() {
+            settingsOverlay.classList.add('hidden');
+        }
+
+        function toggleVibration(enabled) {
+            isVibrationEnabled = enabled;
+            localStorage.setItem('iqPuzzleVib', enabled);
+            if (enabled) vibrate(15);
+        }
+
+        function resetGameProgress() {
+            currentLevelNum = 1;
+            localStorage.setItem('iqPuzzleLevel', 1);
+            globalHistory.clear();
+            maxLevelGenerated = 0;
+            closeSettings();
+            initGame();
+        }
+
+        function skipLevel() {
+            vibrate([15, 30, 15]);
+            // Simulate a win by bringing up the win overlay
+            // Next Level button will increment and initialize
+            overlay.classList.remove('hidden');
+        }
+
+        // HINT FUNCTION: Places an available piece in its correct spot on the board (once per level)
+        function useHint() {
+            if (hintUsed) return;
+
+            let unplacedIndices = [];
+            piecesData.forEach((p, index) => {
+                if (!p.isPlaced) unplacedIndices.push(index);
+            });
+
+            if (unplacedIndices.length === 0) return;
+
+            hintUsed = true;
+            updateHintButtonState();
+
+            let randomIndex = unplacedIndices[Math.floor(Math.random() * unplacedIndices.length)];
+            let pData = piecesData[randomIndex];
+            hintPieceId = pData.id;
+
+            const { boardX, boardY } = currentLevelData;
+            let targetX = pData.targetGridX;
+            let targetY = pData.targetGridY;
+
+            pData.blocks.forEach(b => {
+                let gx = targetX + b.x;
+                let gy = targetY + b.y;
+                if (occupiedGrid[gy] && occupiedGrid[gy][gx]) {
+                    piecesData.forEach(invader => {
+                        if (invader.isPlaced && invader.id !== pData.id) {
+                            let overlaps = invader.blocks.some(ib => (invader.gridX + ib.x === gx) && (invader.gridY + ib.y === gy));
+                            if (overlaps) {
+                                invader.isPlaced = false;
+                                invader.blocks.forEach(ib => {
+                                    if (occupiedGrid[invader.gridY + ib.y]) {
+                                        occupiedGrid[invader.gridY + ib.y][invader.gridX + ib.x] = false;
+                                    }
+                                });
+                                invader.gridX = -1; invader.gridY = -1;
+                                invader.x = invader.initX; invader.y = invader.initY;
+                            }
+                        }
+                    });
+                }
+            });
+
+            pData.x = boardX + targetX * GRID_SIZE;
+            pData.y = boardY + targetY * GRID_SIZE;
+            pData.isPlaced = true;
+            pData.gridX = targetX;
+            pData.gridY = targetY;
+
+            pData.blocks.forEach(b => {
+                if (occupiedGrid[targetY + b.y]) {
+                    occupiedGrid[targetY + b.y][targetX + b.x] = true;
+                }
+            });
+
+            updateAllPiecePositions();
+
+            const pieceEl = document.querySelector(`.piece[data-index="${randomIndex}"]`);
+            if (pieceEl) {
+                pieceEl.classList.remove('piece-hint-highlight');
+                void pieceEl.offsetWidth;
+                pieceEl.classList.add('piece-hint-highlight');
+                svg.appendChild(pieceEl);
+            }
+
+            vibrate([20, 40, 20]);
+            checkWinCondition();
+        }
+
+        function resetPiecesData() {
+            const { boardX, boardY, pattern } = currentLevelData;
+            const rows = pattern.length;
+            let cols = 0;
+            pattern.forEach(row => { if (row.length > cols) cols = row.length; });
+            
+            occupiedGrid = Array(rows).fill().map(() => Array(cols).fill(false));
+            piecesData = currentLevelData.pieces.map(def => ({ 
+                ...def, 
+                isPlaced: false, 
+                isDragging: false, 
+                gridX: -1, 
+                gridY: -1 
+            }));
+
+            const startY = boardY + (rows * GRID_SIZE) + 30;
+            const gapX = 12;
+            const gapY = 12;
+            
+            let numCols = piecesData.length >= 9 ? 4 : 3;
+            let numRows = Math.ceil(piecesData.length / numCols);
+            let rowHeights = Array(numRows).fill(0);
+            
+            piecesData.forEach((piece, index) => {
+                let pMaxX = Math.max(...piece.blocks.map(b => b.x));
+                let pMaxY = Math.max(...piece.blocks.map(b => b.y));
+                
+                let w = (pMaxX + 1) * GRID_SIZE;
+                let h = (pMaxY + 1) * GRID_SIZE;
+                piece.w = w; piece.h = h;
+                
+                let scaledH = h * REST_SCALE;
+                let r = Math.floor(index / numCols); 
+                if (scaledH > rowHeights[r]) rowHeights[r] = scaledH;
+            });
+
+            const totalW = currentLevelData.colWidths.reduce((a,b)=>a+b, 0) + (gapX * (numCols - 1));
+            let startX = (currentLevelData.screenWidth - totalW) / 2;
+            
+            let colPositions = [startX];
+            for (let i = 1; i < numCols; i++) {
+                colPositions.push(colPositions[i - 1] + currentLevelData.colWidths[i - 1] + gapX);
+            }
+
+            piecesData.forEach((piece, index) => {
+                let c = index % numCols; 
+                let r = Math.floor(index / numCols); 
+                
+                let colCenter = colPositions[c] + (currentLevelData.colWidths[c] / 2);
+                let px = colCenter - (piece.w / 2);
+                
+                let rowCenterY = startY;
+                for (let i = 0; i < r; i++) {
+                    rowCenterY += rowHeights[i] + gapY;
+                }
+                rowCenterY += rowHeights[r] / 2;
+                
+                let py = rowCenterY - (piece.h / 2);
+
+                piece.initX = px; 
+                piece.initY = py;
+
+                // If this piece was placed by a hint, keep it on its board position
+                if (piece.id === hintPieceId) {
+                    let targetX = piece.targetGridX;
+                    let targetY = piece.targetGridY;
+                    piece.x = boardX + targetX * GRID_SIZE;
+                    piece.y = boardY + targetY * GRID_SIZE;
+                    piece.isPlaced = true;
+                    piece.gridX = targetX;
+                    piece.gridY = targetY;
+
+                    piece.blocks.forEach(b => {
+                        if (occupiedGrid[targetY + b.y]) {
+                            occupiedGrid[targetY + b.y][targetX + b.x] = true;
+                        }
+                    });
+                } else {
+                    piece.x = px; 
+                    piece.y = py;
+                    piece.isPlaced = false; 
+                    piece.gridX = -1; 
+                    piece.gridY = -1;
+                }
+            });
+
+            let finalHeight = startY;
+            rowHeights.forEach(rh => finalHeight += rh + gapY);
+            // Extra bottom margin for floating settings button
+            finalHeight += 75; 
+            
+            if (finalHeight < 580) finalHeight = 580; 
+            
+            svg.setAttribute("viewBox", `0 0 ${currentLevelData.screenWidth} ${finalHeight}`);
+        }
+
+        function createBlock(x, y, size, color, isBoard = false) {
+            if (isBoard) {
+                // Casilla vacía del tablero: estilo pixel art hundido (recessed)
+                return `
+                    <rect x="${x}" y="${y}" width="${size}" height="${size}" fill="#E2E8F0" />
+                    <!-- Sombra interior (Arriba e Izquierda) -->
+                    <polygon points="${x},${y} ${x+size},${y} ${x+size-3},${y+3} ${x+3},${y+3} ${x+3},${y+size-3} ${x},${y+size}" fill="#94A3B8" />
+                    <!-- Luz interior (Abajo y Derecha) -->
+                    <polygon points="${x+size},${y+size} ${x},${y+size} ${x+3},${y+size-3} ${x+size-3},${y+size-3} ${x+size-3},${y+3} ${x+size},${y}" fill="#F8FAFC" />
+                    <!-- Contorno exterior -->
+                    <rect x="${x}" y="${y}" width="${size}" height="${size}" fill="none" stroke="#64748B" stroke-width="1.5"/>
+                `;
+            } else {
+                // Bloque de pieza: estilo pixel art elevado (bevel 3D retro)
+                const inset = 5; // Grosor del bisel
+                return `
+                    <!-- Borde exterior oscuro (estilo pixel outline) -->
+                    <rect x="${x}" y="${y}" width="${size}" height="${size}" fill="#1E293B" />
+                    <!-- Color principal -->
+                    <rect x="${x+1.5}" y="${y+1.5}" width="${size-3}" height="${size-3}" fill="${color}" />
+                    <!-- Bisel de Luz (Arriba/Izquierda) -->
+                    <polygon points="${x+1.5},${y+1.5} ${x+size-1.5},${y+1.5} ${x+size-inset},${y+inset} ${x+inset},${y+inset} ${x+inset},${y+size-inset} ${x+1.5},${y+size-1.5}" fill="rgba(255,255,255,0.4)" />
+                    <!-- Bisel de Sombra (Abajo/Derecha) -->
+                    <polygon points="${x+size-1.5},${y+size-1.5} ${x+1.5},${y+size-1.5} ${x+inset},${y+size-inset} ${x+size-inset},${y+size-inset} ${x+size-inset},${y+inset} ${x+size-1.5},${y+1.5}" fill="rgba(0,0,0,0.3)" />
+                `;
+            }
+        }
+
+        function drawBoard() {
+            let html = '';
+            const { pattern, boardX, boardY } = currentLevelData;
+            for (let r = 0; r < pattern.length; r++) {
+                for (let c = 0; c < pattern[r].length; c++) {
+                    if (pattern[r][c] === 'sq') {
+                        html += createBlock(boardX + c * GRID_SIZE, boardY + r * GRID_SIZE, GRID_SIZE, '', true);
+                    }
+                }
+            }
+            svg.innerHTML = html;
+        }
+
+        function renderPieces() {
+            document.querySelectorAll('.piece').forEach(el => el.remove());
+            piecesData.forEach((piece, index) => {
+                const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+                group.setAttribute("class", "piece");
+                group.setAttribute("data-index", index);
+                
+                const pieceColor = COLORS[index % COLORS.length];
+                
+                let innerHtml = '';
+                piece.blocks.forEach(block => {
+                    innerHtml += createBlock(block.x * GRID_SIZE, block.y * GRID_SIZE, GRID_SIZE, pieceColor, false);
+                });
+                
+                group.innerHTML = innerHtml;
+                svg.appendChild(group);
+            });
+            updateAllPiecePositions();
+        }
+
+        function updateAllPiecePositions() {
+            piecesData.forEach((data, index) => {
+                const pieceEl = document.querySelector(`.piece[data-index="${index}"]`);
+                if (pieceEl) {
+                    const scale = (data.isPlaced || data.isDragging) ? 1 : REST_SCALE;
+                    const cx = data.x + (data.w * (1 - scale)) / 2;
+                    const cy = data.y + (data.h * (1 - scale)) / 2;
+                    
+                    pieceEl.setAttribute("transform", `translate(${cx}, ${cy}) scale(${scale})`);
+                }
+            });
+        }
+
+        let draggedPieceIndex = -1;
+        let startDragX = 0, startDragY = 0;
+        let initialPieceX = 0, initialPieceY = 0;
+
+        function setupEvents() {
+            if (eventsSetup) return;
+            eventsSetup = true;
+
+            svg.addEventListener('mousedown', handlePointerDown);
+            svg.addEventListener('mousemove', handlePointerMove);
+            window.addEventListener('mouseup', handlePointerUp);
+            
+            svg.addEventListener('touchstart', handlePointerDown, {passive: false});
+            svg.addEventListener('touchmove', handlePointerMove, {passive: false});
+            window.addEventListener('touchend', handlePointerUp);
+        }
+
+        function getPointerPos(e) {
+            const pt = svg.createSVGPoint();
+            if (e.touches && e.touches.length > 0) {
+                pt.x = e.touches[0].clientX;
+                pt.y = e.touches[0].clientY;
+            } else {
+                pt.x = e.clientX;
+                pt.y = e.clientY;
+            }
+            const ctm = svg.getScreenCTM();
+            return pt.matrixTransform(ctm.inverse());
+        }
+
+        function handlePointerDown(e) {
+            let target = e.target.closest('.piece');
+            if (!target) return;
+            if (e.cancelable) e.preventDefault();
+
+            hasStartedPlaying = true;
+            handHint.style.display = 'none';
+
+            draggedPieceIndex = parseInt(target.getAttribute('data-index'));
+            const pData = piecesData[draggedPieceIndex];
+            
+            const pos = getPointerPos(e);
+
+            const currentScale = pData.isPlaced ? 1 : REST_SCALE;
+            const cx = pData.x + (pData.w * (1 - currentScale)) / 2;
+            const cy = pData.y + (pData.h * (1 - currentScale)) / 2;
+            
+            const relX = (pos.x - cx) / currentScale;
+            const relY = (pos.y - cy) / currentScale;
+
+            const isTouch = e.type.startsWith('touch');
+            const touchOffsetY = isTouch ? 35 : 0;
+
+            pData.x = pos.x - relX;
+            pData.y = pos.y - relY - touchOffsetY;
+
+            startDragX = pos.x; 
+            startDragY = pos.y;
+            initialPieceX = pData.x; 
+            initialPieceY = pData.y;
+            
+            pData.isDragging = true;
+
+            if (pData.isPlaced) {
+                pData.isPlaced = false;
+                pData.blocks.forEach(b => {
+                    if(occupiedGrid[pData.gridY + b.y]) occupiedGrid[pData.gridY + b.y][pData.gridX + b.x] = false;
+                });
+                pData.gridX = -1; pData.gridY = -1;
+            }
+
+            updateAllPiecePositions();
+            svg.appendChild(target); 
+            vibrate(10);
+        }
+
+        function handlePointerMove(e) {
+            if (draggedPieceIndex === -1) return;
+            if (e.cancelable) e.preventDefault();
+            
+            const pos = getPointerPos(e);
+            const dx = pos.x - startDragX;
+            const dy = pos.y - startDragY;
+            
+            const pData = piecesData[draggedPieceIndex];
+            pData.x = initialPieceX + dx;
+            pData.y = initialPieceY + dy;
+            
+            const pieceEl = document.querySelector(`.piece[data-index="${draggedPieceIndex}"]`);
+            if (pieceEl) pieceEl.setAttribute("transform", `translate(${pData.x}, ${pData.y}) scale(1)`);
+        }
+
+        function handlePointerUp(e) {
+            if (draggedPieceIndex === -1) return;
+            
+            const pData = piecesData[draggedPieceIndex];
+            const { boardX, boardY, pattern } = currentLevelData;
+            const rows = pattern.length; const cols = pattern[0].length;
+            
+            let snapGridX = Math.round((pData.x - boardX) / GRID_SIZE);
+            let snapGridY = Math.round((pData.y - boardY) / GRID_SIZE);
+            
+            let canPlace = true;
+            for (let b of pData.blocks) {
+                let gx = snapGridX + b.x;
+                let gy = snapGridY + b.y;
+                
+                if (gx < 0 || gx >= cols || gy < 0 || gy >= rows || pattern[gy][gx] !== 'sq' || occupiedGrid[gy][gx]) {
+                    canPlace = false; break;
+                }
+            }
+
+            if (canPlace) {
+                pData.x = boardX + snapGridX * GRID_SIZE;
+                pData.y = boardY + snapGridY * GRID_SIZE;
+                pData.isPlaced = true; pData.gridX = snapGridX; pData.gridY = snapGridY;
+                
+                pData.blocks.forEach(b => occupiedGrid[snapGridY + b.y][snapGridX + b.x] = true);
+                vibrate([15, 30, 15]);
+                checkWinCondition();
+            } else {
+                pData.x = pData.initX;
+                pData.y = pData.initY;
+            }
+
+            pData.isDragging = false;
+            updateAllPiecePositions();
+            draggedPieceIndex = -1;
+        }
+
+        function checkWinCondition() {
+            let isWin = true;
+            const pattern = currentLevelData.pattern;
+            for (let r = 0; r < pattern.length; r++) {
+                for (let c = 0; c < pattern[r].length; c++) {
+                    if (pattern[r][c] === 'sq' && !occupiedGrid[r][c]) {
+                        isWin = false; break;
+                    }
+                }
+                if (!isWin) break;
+            }
+
+            if (isWin) {
+                setTimeout(() => {
+                    vibrate([30, 50, 30, 50, 50]);
+                    overlay.classList.remove('hidden');
+                }, 200);
+            }
+        }
+
+        window.onload = initGame;
+    </script>
+</body>
+</html>
